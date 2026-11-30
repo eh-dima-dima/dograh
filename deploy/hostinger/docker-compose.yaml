@@ -121,6 +121,12 @@ services:
       - "traefik.http.routers.dograh-audio.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
       - "traefik.http.routers.dograh-audio.priority=1001"
       - "traefik.http.services.dograh-audio.loadbalancer.server.port=9000"
+      # The tunnel in front reaches the proxy over plain HTTP.
+      - "traefik.http.routers.dograh-audio-http.rule=Host(`${PUBLIC_HOST}`) && PathPrefix(`/voice-audio`)"
+      - "traefik.http.routers.dograh-audio-http.entrypoints=http"
+      - "traefik.http.routers.dograh-audio-http.priority=1001"
+      - "traefik.http.routers.dograh-audio-http.service=dograh-audio"
+      - "traefik.http.routers.dograh-audio.service=dograh-audio"
     networks:
       - app-network
       - traefik
@@ -277,6 +283,12 @@ services:
       - "traefik.http.routers.dograh-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
       - "traefik.http.routers.dograh-api.priority=1000"
       - "traefik.http.services.dograh-api.loadbalancer.server.port=8000"
+      # The tunnel in front reaches the proxy over plain HTTP.
+      - "traefik.http.routers.dograh-api-http.rule=Host(`${PUBLIC_HOST}`) && PathPrefix(`/api/v1`)"
+      - "traefik.http.routers.dograh-api-http.entrypoints=http"
+      - "traefik.http.routers.dograh-api-http.priority=1000"
+      - "traefik.http.routers.dograh-api-http.service=dograh-api"
+      - "traefik.http.routers.dograh-api.service=dograh-api"
     networks:
       - app-network
       - traefik
