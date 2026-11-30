@@ -29,6 +29,10 @@ services:
   postgres:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 0.5
+    cpu_shares: 256
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-postgres}"
@@ -52,6 +56,15 @@ services:
   redis:
     image: redis:7
     restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.25
+    cpu_shares: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     command: >
       --requirepass ${REDIS_PASSWORD:-redissecret}
     # No host port: Redis is reachable only inside app-network.
@@ -71,13 +84,22 @@ services:
     image: ${REGISTRY:-dograhai}/minio:2026.09.22
     container_name: minio
     restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.25
+    cpu_shares: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     expose:
       - '9000'
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: "${MINIO_ROOT_USER:-minioadmin}"
       MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-minioadmin}"
-      MINIO_API_CORS_ALLOW_ORIGIN: "*"
+      MINIO_API_CORS_ALLOW_ORIGIN: "https://${PUBLIC_HOST}"
     # No host ports. Browsers fetch audio via Traefik at
     # https://${PUBLIC_HOST}/voice-audio/... (objects are public-read,
     # unsigned URLs — no presign/host-signature to break). For console
@@ -116,6 +138,15 @@ services:
     image: coturn/coturn:4.8.0
     container_name: coturn
     restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.25
+    cpu_shares: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     command:
       - -n
       - "--listening-port=3478"
@@ -129,6 +160,15 @@ services:
       - --fingerprint
       - --no-cli
       - --no-multicast-peers
+      # No relaying into private networks.
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --no-tcp-relay
+      - --user-quota=10
+      - --total-quota=50
       - "--log-file=stdout"
     ports:
       - "3478:3478/udp"
@@ -140,8 +180,17 @@ services:
       - app-network
 
   api:
-    image: ${REGISTRY:-dograhai}/dograh-api:${DOGRAH_VERSION:-latest}
+    image: dograhai/dograh-api:1.51.0@sha256:715398c8376f8b6f04e46900d685693019fd3e016646c5df933358eb7d341fe0
     restart: unless-stopped
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    cpus: 1.5
+    cpu_shares: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     expose:
       - '8000'
     environment:
@@ -193,7 +242,10 @@ services:
 
       OSS_JWT_SECRET: "${OSS_JWT_SECRET:?OSS_JWT_SECRET must be set to a strong secret}"
 
-      ENABLE_TELEMETRY: "${ENABLE_TELEMETRY:-true}"
+      # Public sign-up is closed. Set ENABLE_SIGNUP=true only to create an account.
+      ENABLE_SIGNUP: "${ENABLE_SIGNUP:-false}"
+
+      ENABLE_TELEMETRY: "false"
       POSTHOG_API_KEY: "phc_ItizB1dP6yv7ZYobbcqrpxTdbomDA8hJFSEmAMdYvIr"
       POSTHOG_HOST: "https://us.i.posthog.com"
     depends_on:
@@ -230,8 +282,17 @@ services:
       - traefik
 
   ui:
-    image: ${REGISTRY:-dograhai}/dograh-ui:${DOGRAH_VERSION:-latest}
+    image: dograhai/dograh-ui:1.51.0@sha256:ec16ad0fb89f23bb7732e5b9a695cbde8f34d27841d39e4d2d63676af4bedfb9
     restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.25
+    cpu_shares: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     expose:
       - '3010'
     environment:
@@ -239,7 +300,7 @@ services:
       # Server-side (SSR) calls stay on the internal Docker network.
       BACKEND_URL: "${BACKEND_URL:-http://api:8000}"
       NODE_ENV: "oss"
-      ENABLE_TELEMETRY: "${ENABLE_TELEMETRY:-true}"
+      ENABLE_TELEMETRY: "false"
       POSTHOG_KEY: "phc_ItizB1dP6yv7ZYobbcqrpxTdbomDA8hJFSEmAMdYvIr"
       POSTHOG_HOST: "https://us.posthog.com"
     depends_on:
