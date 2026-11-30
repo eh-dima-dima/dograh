@@ -17,6 +17,7 @@ The differences against upstream are listed below.
     coturn    coturn/coturn:4.8.0       (publishes the TURN ports — UDP cannot be proxied)
     api       dograhai/dograh-api:1.51.0   expose 8000
     ui        dograhai/dograh-ui:1.51.0    expose 3010
+    asterisk  built from deploy/asterisk  (SIP 5070/udp, RTP 20000-20019, LAN only)
 
 ## Changes against upstream
 
@@ -39,6 +40,22 @@ The differences against upstream are listed below.
     MINIO_ROOT_USER / MINIO_ROOT_PASSWORD   (Infisical /dograh)
     FORCE_TURN_RELAY=false
     ENABLE_SIGNUP=true      (only while creating an account; default false)
+
+## Asterisk
+
+Set in Coolify: `ASTERISK_ARI_PASSWORD`, `ASTERISK_SOFTPHONE_PASSWORD`. Without
+them the container idles and the rest of the stack runs normally.
+
+1. Redeploy. The first build compiles Asterisk (2 parallel jobs).
+2. Dograh UI, `/telephony-configurations`, add Asterisk ARI:
+   endpoint `http://asterisk:8088`, user `dograh`, password as above,
+   WebSocket client name `dograh`.
+3. Copy the generated Stasis app name into `ASTERISK_STASIS_APP`, redeploy.
+4. In that configuration add phone number `8000` and assign an inbound workflow.
+5. Softphone: server `10.11.12.15:5070`, user `softphone`, call `8000`.
+
+Set your own LLM/STT/TTS keys first: without them Dograh uses its hosted
+models at `services.dograh.com`.
 
 ## Verification
 

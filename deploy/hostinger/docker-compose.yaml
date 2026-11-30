@@ -330,6 +330,33 @@ services:
       - app-network
       - traefik
 
+  # SIP side of the sandbox: softphone -> Asterisk -> Dograh (ARI + chan_websocket).
+  # ARI (8088) is NOT published. SIP and RTP listen on the LAN address only.
+  asterisk:
+    image: dograh-asterisk:22.12.0
+    build:
+      context: ${ASTERISK_BUILD_CONTEXT:-https://github.com/eh-dima-dima/dograh.git#main:deploy/asterisk}
+    restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    cpu_shares: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      ASTERISK_ARI_PASSWORD: "${ASTERISK_ARI_PASSWORD:-}"
+      ASTERISK_SOFTPHONE_PASSWORD: "${ASTERISK_SOFTPHONE_PASSWORD:-}"
+      ASTERISK_STASIS_APP: "${ASTERISK_STASIS_APP:-}"
+      ASTERISK_EXTERNAL_IP: "${ASTERISK_EXTERNAL_IP:-10.11.12.15}"
+    ports:
+      - "${ASTERISK_EXTERNAL_IP:-10.11.12.15}:5070:5070/udp"
+      - "${ASTERISK_EXTERNAL_IP:-10.11.12.15}:20000-20019:20000-20019/udp"
+    networks:
+      - app-network
+
 volumes:
   postgres_data:
   redis_data:
